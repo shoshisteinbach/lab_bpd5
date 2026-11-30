@@ -1,0 +1,8 @@
+"check","value","tolerance","passed"
+"intercept only = empirical quantile (type 1), all 5 percentiles",0,1e-06,TRUE
+"in-sample: % below <= p <= % at or below (max violation)",0,1e-09,TRUE
+"poly 3: formula in weeks = fitted curve",5.6843418860808e-14,1e-06,TRUE
+"spline 21, 23, 26: formula in weeks = fitted curve",1.87583282240666e-12,1e-06,TRUE
+"shifting the curve by 0.5 mm does not lower the pinball loss (failures)",0,0,TRUE
+"qr_fitter + cv_predict: no missing predictions",0,0,TRUE
+"br vs fn: same curves (max difference, mm)",3.34438254867564e-10,0.01,TRUE
