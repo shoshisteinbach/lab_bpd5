@@ -15,7 +15,7 @@
 #    7. טיב ההתאמה, בלי קובץ הבדיקה
 #    8. סיכום: רגרסיית קוונטילים מול השיטה הנורמלית של שבוע 5
 #
-#  להריץ מתיקיית השורש: Rscript "week 7/bpd_week7.R". זמן ריצה: כ-8 דקות.
+#  להריץ מתיקיית השורש: Rscript "week 7/bpd_week7.R". זמן ריצה: כ-9 דקות.
 #
 #  *** לפני ההרצה הראשונה: להתקין את החבילה quantreg (פעם אחת בכל מחשב) ***
 #      Rscript -e "install.packages('quantreg', repos = 'https://cloud.r-project.org')"
@@ -225,7 +225,15 @@ terms_formula <- function(terms, digits = 5) {
 }
 
 # ---- 0ו. כלי הערכה (משותפים לשלבים 2, 3 ו-7) ----------------------------------
-# "מתחת לעקומה" = bpd < העקומה, כמו בשבוע 6 (החלטה 3 שם). לצידו מדווחים גם <=.
+# "מתחת לעקומה" = bpd < העקומה, כמו בשבוע 6 (החלטה 3 שם). מדידה ששווה לעקומה
+# לא נספרת כמתחת (README, החלטה 9).
+# עקומת רגרסיית קוונטילים עוברת בדיוק דרך חלק מהמדידות, ובגלל ערכים חוזרים
+# (אותו גיל ואותו BPD) גם דרך מדידות של הריונות אחרים. המחשב שומר את העקומה
+# שם כ-53.000000000001 או כ-52.999999999999, לפי רעש עיגול, ואז הרעש מחליט אם
+# המדידה "מתחת". לכן "שווה" = במרחק של פחות מ-EQ_TOL מ"מ מהעקומה. ההפרש הקטן
+# ביותר בין שני ערכי BPD שונים בנתונים הוא 0.02 מ"מ, פי 20,000 מהסבילות.
+EQ_TOL <- 1e-6
+is_below <- function(y, q) y < q - EQ_TOL
 
 # הקנס של רגרסיית קוונטילים (check / pinball loss): שארית חיובית מקבלת משקל p,
 # שארית שלילית משקל 1-p. האחוזון p הוא בדיוק הערך שממזער אותו. נמוך = טוב.
@@ -233,14 +241,14 @@ pinball <- function(y, q, p) { u <- y - q; mean(u * (p - (u < 0))) }
 
 # מטריצת "מתחת לעקומה": שורה לכל מדידה, עמודה לכל אחוזון.
 # Q = מטריצת ערכי העקומות (אותו מבנה).
-below_matrix <- function(Q) sweep(Q, 1, train$bpd, function(q, y) y < q) * 1
+below_matrix <- function(Q) sweep(Q, 1, train$bpd, function(q, y) is_below(y, q)) * 1
 
 # קנס האחוזונים מההרצאה, כמו בשבועות 4–6: לכל אחוזון, ממוצע על השבועות של
 # |אחוז מתחת - p| חלקי sqrt(p(1-p)), ואחר כך ממוצע על האחוזונים.
 penalty_by_pct <- function(Q, idx = rep(TRUE, nrow(train))) {
   sapply(seq_along(PERCENTILES), function(j) {
     p <- PERCENTILES[j]
-    wk <- tapply((train$bpd < Q[, j])[idx], train$week[idx], mean)
+    wk <- tapply(is_below(train$bpd, Q[, j])[idx], train$week[idx], mean)
     mean(abs(wk - p)) / sqrt(p * (1 - p))
   })
 }
@@ -413,9 +421,9 @@ intercept_gap <- max(sapply(PERCENTILES, function(p)
 #     החריגה הגדולה ביותר מהתכונה (צריך להיות 0).
 #     העקומה עוברת בדיוק דרך כמה מדידות, ובגלל ערכים חוזרים (אותו גיל ואותו
 #     BPD) אלה יכולות להיות עשרות מדידות. שגיאת עיגול של המחשב מזיזה אותן
-#     בכ-10^-14 מ"מ, ולכן כאן "על העקומה" = במרחק של פחות מ-10^-8 מ"מ.
+#     בכ-10^-12 מ"מ, ולכן כאן "על העקומה" = במרחק של פחות מ-EQ_TOL (סעיף 0ו).
 #     מספר המדידות שעל העקומה נשמר לטבלה (README, החלטה 9).
-ON_CURVE_TOL <- 1e-8
+ON_CURVE_TOL <- EQ_TOL
 on_curve <- do.call(rbind, lapply(names(chk_fits), function(nm) do.call(rbind, lapply(chk_fits[[nm]], function(f) {
   r <- train$bpd - f$predict(train$pregweek)
   data.frame(spec = spec_label(f$spec), percentile = 100 * f$p,
@@ -481,16 +489,16 @@ look_fits <- chk_fits$poly3
 Q_look_in <- sapply(look_fits, function(f) f$predict(train$pregweek))
 Q_look_cv <- sapply(PERCENTILES, function(p) cv_predict(qr_fitter(chk_specs$poly3), p))
 first_look <- data.frame(percentile = PCT,
-                         in_sample_all_pct = 100 * colMeans(train$bpd < Q_look_in),
-                         cv_all_pct = 100 * colMeans(train$bpd < Q_look_cv),
+                         in_sample_all_pct = 100 * colMeans(is_below(train$bpd, Q_look_in)),
+                         cv_all_pct = 100 * colMeans(is_below(train$bpd, Q_look_cv)),
                          penalty_in_sample = penalty_by_pct(Q_look_in),
                          penalty_cv = penalty_by_pct(Q_look_cv),
                          max_weekly_gap_cv_pp = sapply(seq_along(PERCENTILES), function(j)
-                           100 * max(abs(tapply(train$bpd < Q_look_cv[, j], train$week, mean) - PERCENTILES[j]))))
+                           100 * max(abs(tapply(is_below(train$bpd, Q_look_cv[, j]), train$week, mean) - PERCENTILES[j]))))
 save_table(first_look, "01_first_look_coverage")
 # אותו דבר לפי שבוע, על הריונות מוסתרים: איפה בדיוק העקומה טועה
 first_look_by_week <- data.frame(week = WEEKS, n = as.vector(table(train$week)),
-                                 100 * apply(train$bpd < Q_look_cv, 2, function(b) tapply(b, train$week, mean)))
+                                 100 * apply(is_below(train$bpd, Q_look_cv), 2, function(b) tapply(b, train$week, mean)))
 names(first_look_by_week)[-(1:2)] <- paste0("cv_below_", PCT_LABELS)
 save_table(first_look_by_week, "01_first_look_by_week")
 cat("\nFirst look, cubic polynomial (example only):\n")
@@ -564,9 +572,9 @@ print(cand_info, row.names = FALSE)
 score_q <- function(q, j, folds = fold) {
   p <- PERCENTILES[j]
   per_fold <- sapply(seq_len(K_FOLDS), function(k) pinball(train$bpd[folds == k], q[folds == k], p))
-  wk <- tapply(train$bpd < q, train$week, mean)
+  wk <- tapply(is_below(train$bpd, q), train$week, mean)
   c(pinball = pinball(train$bpd, q, p), pinball_se = sd(per_fold) / sqrt(K_FOLDS),
-    below_pct = 100 * mean(train$bpd < q),
+    below_pct = 100 * mean(is_below(train$bpd, q)),
     penalty = mean(abs(wk - p)) / sqrt(p * (1 - p)),
     max_weekly_gap_pp = 100 * max(abs(wk - p)),
     setNames(per_fold, paste0("pf", seq_len(K_FOLDS))))   # pinball בכל קבוצה, לטעות תקן מזווגת
@@ -817,11 +825,116 @@ cat("\nStage 4 done.\n")
 #   - חציות: בכל גיל P3 < P5 < P10 < P95 < P97.5. במודלים נפרדים לכל אחוזון
 #     זה לא מובטח, בניגוד למודל הנורמלי
 #   - כל עקומה עולה לאורך ההריון
-#   - הקצוות: שבוע 14 ושבועות 39-40, שם יש פחות נתונים. רוחב הטווח P3-P97.5
+#   - הקצוות: שבוע 14 ושבועות 39-40, שם יש פחות נתונים. המרחקים בין העקומות
 #     לפי שבוע, מול שבוע 5
-#   - אסימטריה: המרחק מ-P3 לחציון לעומת המרחק מהחציון ל-P97.5 (בעזרת
-#     התוחלת של שבוע 5). זה מה שהשיטה הנורמלית לא יכלה לתפוס
-# פלטים: 05_sanity_checks.csv, 05_range_width.csv
+#   - אסימטריה: המרחק מ-P5 לחציון לעומת המרחק מהחציון ל-P95. החציון מותאם
+#     ברגרסיית קוונטילים עם אותו ספליין. זה מה שהשיטה הנורמלית לא יכלה לתפוס
+# פלטים: 05_sanity_checks.csv, 05_gaps_by_week.csv, 05_edge_data.csv,
+#        05_asymmetry.csv
+
+# ---- 5א. חציות ועלייה ---------------------------------------------------------------
+# רשת של 0.001 שבוע (פחות מ-9 דקות) בין 14 ל-40: 26,001 נקודות. רשת כזו צפופה
+# מספיק כדי שחצייה לא תוכל "להסתתר" בין שתי נקודות ברשת.
+# חציות: בכל נקודה, המרחק בין כל שני אחוזונים שכנים חייב להיות חיובי.
+# עלייה: כל עקומה חייבת לעלות בין כל שתי נקודות סמוכות ברשת.
+# לכל זוג ולכל עקומה נשמר הערך הקטן ביותר והגיל שבו הוא מתקבל: שם המקום הצפוף.
+w_grid <- seq(CURVE_WEEKS[1], CURVE_WEEKS[2], by = 0.001)
+Q_grid <- q_matrix(qr_q, w_grid)
+crossing_checks <- do.call(rbind, lapply(1:(length(PCT) - 1), function(k) {
+  gap <- Q_grid[, k + 1] - Q_grid[, k]
+  data.frame(check = paste("gap", PCT_LABELS[k + 1], "minus", PCT_LABELS[k]),
+             min_value_mm = min(gap), at_week = w_grid[which.min(gap)],
+             n_violations = sum(gap <= 0), passed = all(gap > 0))
+}))
+# העלייה מחושבת למרווח של יום (1/7 שבוע), כדי שהמספר יהיה מובן: מ"מ ליום
+rise_checks <- do.call(rbind, lapply(seq_along(PCT), function(k) {
+  slope <- diff(Q_grid[, k]) / 0.001 / 7
+  data.frame(check = paste("daily rise", PCT_LABELS[k]),
+             min_value_mm = min(slope), at_week = w_grid[which.min(slope) + 1],
+             n_violations = sum(slope <= 0), passed = all(slope > 0))
+}))
+sanity_checks <- rbind(crossing_checks, rise_checks)
+save_table(sanity_checks, "05_sanity_checks")
+cat("\nSanity checks on a grid of 0.001 weeks, 14-40 (min gap / min rise per day, mm):\n")
+print(sanity_checks, digits = 3, row.names = FALSE)
+
+# ---- 5ב. הקצוות ---------------------------------------------------------------------
+# בקצוות יש מעט מדידות, ושם עקומה גמישה "בורחת" או נצמדת לעקומה השכנה.
+# (1) המרחקים בין כל שתי עקומות שכנות, בכל שבוע שלם 14-40, במודל החדש ובשבוע 5.
+#     בשבוע 5 כל המרחקים נקבעים מאותה סטיית תקן, ולכן הם משתנים יחד ובאופן חלק.
+#     כאן כל עקומה חופשית. היחס "חדש חלקי שבוע 5" מראה איפה העקומות נדחסו
+#     (יחס קטן מ-1) או התרחקו (יחס גדול מ-1).
+gap_table <- function(Q) {
+  g <- Q[, -1, drop = FALSE] - Q[, -ncol(Q), drop = FALSE]
+  colnames(g) <- paste0(PCT_LABELS[-1], "_minus_", PCT_LABELS[-length(PCT)])
+  cbind(g, width_P97.5_minus_P3 = Q[, ncol(Q)] - Q[, 1])
+}
+gaps_new <- gap_table(q_matrix(qr_q, percentile_weeks))
+gaps_w5  <- gap_table(q_matrix(w5_q, percentile_weeks))
+gaps_by_week <- data.frame(week = percentile_weeks, gaps_new,
+                           setNames(as.data.frame(gaps_w5), paste0("week5_", colnames(gaps_w5))),
+                           setNames(as.data.frame(gaps_new / gaps_w5), paste0("ratio_", colnames(gaps_new))),
+                           check.names = FALSE)
+save_table(gaps_by_week, "05_gaps_by_week")
+cat("\nGaps between neighbouring curves (mm), new model / week 5 ratio:\n")
+print(gaps_by_week[, c("week", colnames(gaps_new), paste0("ratio_", colnames(gaps_new)))],
+      digits = 2, row.names = FALSE)
+
+# (2) כמה מדידות יש בקצוות, וכמה מהן בזנב של כל אחוזון (על הנתונים שעליהם
+#     הותאם המודל). זה כמות המידע שקובעת את העקומה שם. חצאי שבוע, כי העקומה
+#     בשבוע 14 נקבעת בעיקר מהמדידות הקרובות ל-14 ולא מכל שבוע 14.
+edge_bins <- list("14.0-14.5" = c(14, 14.5), "14.5-15.0" = c(14.5, 15),
+                  "39.0-39.5" = c(39, 39.5), "39.5-40.0" = c(39.5, 40.01))
+B_new <- below_matrix(q_matrix(qr_q))
+edge_data <- do.call(rbind, lapply(names(edge_bins), function(nm) {
+  r <- edge_bins[[nm]]
+  i <- train$pregweek >= r[1] & train$pregweek < r[2]
+  # בזנב התחתון סופרים מתחת לעקומה, ובזנב העליון מעל או על העקומה
+  tail_n <- sapply(seq_along(PCT), function(j)
+    if (PERCENTILES[j] < 0.5) sum(B_new[i, j]) else sum(1 - B_new[i, j]))
+  data.frame(age_range = nm, n = sum(i), t(setNames(tail_n, paste0("tail_n_", PCT_LABELS))))
+}))
+save_table(edge_data, "05_edge_data")
+cat("\nMeasurements at the edges, and how many are in each tail:\n")
+print(edge_data, row.names = FALSE)
+
+# ---- 5ג. אסימטריה ---------------------------------------------------------------------
+# השאלה: האם הזנב התחתון ארוך מהעליון? בשיטה הנורמלית של שבוע 5 זה בלתי אפשרי:
+# המרחק מהתוחלת ל-P5 שווה תמיד למרחק מהתוחלת ל-P95.
+# איך מודדים: P5 ו-P95 הם הזוג הסימטרי היחיד בחמשת האחוזונים (P3 ו-P97.5 לא:
+# 3% מלמטה מול 2.5% מלמעלה). "האמצע" הוא החציון (P50), מותאם ברגרסיית
+# קוונטילים עם אותו מבנה כמו חמש העקומות. P50 משמש רק לבדיקה הזו, ולא נכנס
+# למודל הסופי.
+#   lower = P50 - P5, upper = P95 - P50, ratio = lower / upper
+#   ratio > 1: הזנב התחתון ארוך יותר. בשבוע 5: ratio = 1 בדיוק בכל גיל.
+stopifnot(length(unique(sapply(final_specs, spec_label))) == 1)   # מבנה משותף
+median_fit <- fit_qr(final_specs[[1]], 0.5, method = "br")
+asym_weeks <- percentile_weeks
+P50 <- median_fit$predict(asym_weeks)
+asymmetry <- data.frame(week = asym_weeks, P5 = qr_q(asym_weeks, 0.05), P50 = P50,
+                        P95 = qr_q(asym_weeks, 0.95))
+asymmetry$lower_mm <- asymmetry$P50 - asymmetry$P5
+asymmetry$upper_mm <- asymmetry$P95 - asymmetry$P50
+asymmetry$ratio <- asymmetry$lower_mm / asymmetry$upper_mm
+# ההפרש בין החציון החדש לתוחלת של שבוע 5: אם הזנב התחתון ארוך, התוחלת נמשכת
+# למטה, והחציון יוצא מעליה
+asymmetry$P50_minus_week5_mean <- P50 - eval_terms(w5_mean_terms, asym_weeks)
+# אותה בדיקה על כל הנתונים יחד, בלי מודל: האם בשאריות מהחציון יש אסימטריה
+res_med <- train$bpd - median_fit$predict(train$pregweek)
+asym_overall <- data.frame(
+  quantity = c("lower: median minus P5 of residuals (mm)", "upper: P95 minus median of residuals (mm)",
+               "ratio lower / upper", "weeks with ratio > 1", "weeks"),
+  value = c(-quantile(res_med, 0.05, names = FALSE), quantile(res_med, 0.95, names = FALSE),
+            -quantile(res_med, 0.05, names = FALSE) / quantile(res_med, 0.95, names = FALSE),
+            sum(asymmetry$ratio > 1), nrow(asymmetry)))
+save_table(asymmetry, "05_asymmetry")
+save_table(asym_overall, "05_asymmetry_overall")
+cat("\nAsymmetry: lower = P50 - P5, upper = P95 - P50 (mm). ratio > 1 = longer lower tail:\n")
+print(asymmetry[, c("week", "lower_mm", "upper_mm", "ratio", "P50_minus_week5_mean")],
+      digits = 3, row.names = FALSE)
+print(asym_overall, digits = 3, row.names = FALSE)
+
+cat("\nStage 5 done.\n")
 
 ## ======================== 6. הגרף המרכזי =====================================
 # מטרה: דרישת המטלה: הנתונים, ועל גבם האחוזונים של הרגרסיה.
@@ -843,8 +956,242 @@ cat("\nStage 4 done.\n")
 #   ד. אחוז מתחת לעקומה לפי היום בתוך השבוע (הבדיקה של שבוע 6)
 #   ה. התאמת יתר: הפער בין הנתונים שעליהם הותאם להריונות מוסתרים
 #   ו. גרף כיסוי לפי שבוע, כמו 07_percentile_coverage של שבוע 5
+# ההחלטות (README): 5 (אילו בדיקות), 6 (מול מה: שבוע 5, Hadlock ו-Kurmanavicius,
+# ושבוע 6 בקנסות בלבד), 8 (רווחי סמך ב-bootstrap לפי הריון, לא של quantreg),
+# 9 ("מתחת" = bpd < עקומה בלבד, עם is_below מסעיף 0ו, כמו בשלבים 2-3).
 # פלטים: 07_coverage.csv, 07_coverage_summary.csv, 07_penalty.csv,
-#        07_day_in_week.csv, 07_overfit_check.csv, 07_percentile_coverage.png
+#        07_day_in_week.csv, 07_day_in_week_summary.csv, 07_edge_check.csv,
+#        07_overfit_check.csv, 07_checks.csv, 07_percentile_coverage.png
+
+# ---- 7א. ערכי העקומות לכל מדידה, בשתי הערכות -------------------------------------
+# fitted = המודל הותאם על כל קובץ האימון, ונבדק על אותן מדידות.
+# hidden = כל מדידה נבדקת מול מודל שהותאם בלי ההריון שלה (5 הקבוצות, fold).
+#   רגרסיית הקוונטילים מותאמת מחדש בכל סיבוב, עם המבנה שנבחר ובשיטה המדויקת.
+#   הספליין הנורמלי של שבוע 5 מותאם מחדש בכל סיבוב (Q_w5_cv, סעיף 2ג).
+#   Hadlock ו-Kurmanavicius הם נוסחאות קבועות מהספרות, ולכן זהים בשתי ההערכות.
+MODEL_NAMES <- c("quantile regression", "week 5 normal spline", "hadlock", "kurmanavicius")
+Q_qr_cv <- sapply(seq_along(PERCENTILES), function(j)
+  cv_predict(qr_fitter(final_specs[[j]], method = "br"), PERCENTILES[j]))
+Q_eval <- list(
+  fitted = setNames(list(q_matrix(qr_q), q_matrix(w5_q), q_matrix(had_q), q_matrix(kur_q)), MODEL_NAMES),
+  hidden = setNames(list(Q_qr_cv, Q_w5_cv, q_matrix(had_q), q_matrix(kur_q)), MODEL_NAMES))
+flags_eval <- lapply(Q_eval, function(L) lapply(L, below_matrix))
+
+# ---- 7ב. כיסוי לפי שבוע, עם רווחי סמך -------------------------------------------------
+# לכל מודל, הערכה, שבוע ואחוזון: אחוז המדידות מתחת לעקומה, ורווח סמך 95% ב-bootstrap
+# לפי הריון (boot_cov, סעיף 0ו). כל קריאה ל-boot_cov מתחילה מאותו seed, ולכן כל
+# המודלים נבדקים על אותן הגרלות בדיוק, כמו בשבוע 5.
+cov_frame <- function(flags, model, evaluation) {
+  obs <- cov_rates(flags)
+  bt  <- boot_cov(flags)
+  lo  <- apply(bt, c(2, 3), quantile, 0.025, names = FALSE)
+  hi  <- apply(bt, c(2, 3), quantile, 0.975, names = FALSE)
+  data.frame(model = model, evaluation = evaluation,
+             week = rep(c("All", WEEKS), length(PERCENTILES)),
+             n_scans = rep(c(nrow(train), as.vector(table(train$week))), length(PERCENTILES)),
+             percentile = rep(PCT, each = length(WEEKS) + 1),
+             observed_pct = 100 * as.vector(obs),
+             ci_low_pct = 100 * as.vector(lo), ci_high_pct = 100 * as.vector(hi))
+}
+t_boot <- system.time(
+  coverage <- do.call(rbind, lapply(names(flags_eval), function(ev)
+    do.call(rbind, lapply(MODEL_NAMES, function(m) cov_frame(flags_eval[[ev]][[m]], m, ev))))))[["elapsed"]]
+coverage$difference_pp <- coverage$observed_pct - coverage$percentile
+coverage$nominal_in_ci <- coverage$ci_low_pct <= coverage$percentile & coverage$percentile <= coverage$ci_high_pct
+save_table(coverage, "07_coverage")
+cat("\nBootstrap for coverage:", round(t_boot), "seconds\n")
+
+# סיכום: לכל מודל, הערכה ואחוזון: האחוז בכלל הנתונים, בכמה מתוך 26 השבועות
+# האחוז הנקוב מחוץ לרווח הסמך, והשבוע עם הסטייה הגדולה ביותר. ושורת סך הכול
+# (מתוך 130 צירופים של שבוע ואחוזון), המספר שהושווה בשבוע 5.
+cov_by_week <- coverage[coverage$week != "All", ]
+coverage_summary <- do.call(rbind, lapply(split(cov_by_week, list(cov_by_week$model, cov_by_week$evaluation,
+                                                                  cov_by_week$percentile), drop = TRUE), function(d) {
+  all_row <- coverage[coverage$model == d$model[1] & coverage$evaluation == d$evaluation[1] &
+                        coverage$week == "All" & coverage$percentile == d$percentile[1], ]
+  j <- which.max(abs(d$difference_pp))
+  data.frame(model = d$model[1], evaluation = d$evaluation[1], percentile = as.character(d$percentile[1]),
+             all_observed_pct = all_row$observed_pct, all_ci_low = all_row$ci_low_pct,
+             all_ci_high = all_row$ci_high_pct, weeks_outside_ci = sum(!d$nominal_in_ci),
+             max_weekly_diff_pp = d$difference_pp[j], max_diff_week = d$week[j])
+}))
+totals <- aggregate(weeks_outside_ci ~ model + evaluation, coverage_summary, sum)
+totals <- data.frame(model = totals$model, evaluation = totals$evaluation, percentile = "total of 130",
+                     all_observed_pct = NA, all_ci_low = NA, all_ci_high = NA,
+                     weeks_outside_ci = totals$weeks_outside_ci, max_weekly_diff_pp = NA, max_diff_week = NA)
+coverage_summary <- rbind(coverage_summary, totals)
+coverage_summary <- coverage_summary[order(match(coverage_summary$evaluation, names(Q_eval)),
+                                           match(coverage_summary$model, MODEL_NAMES),
+                                           suppressWarnings(as.numeric(coverage_summary$percentile))), ]
+save_table(coverage_summary, "07_coverage_summary")
+cat("\nCoverage summary (weeks where the nominal % is outside the 95% CI, out of 26 per percentile):\n")
+print(coverage_summary, digits = 3, row.names = FALSE)
+
+# ---- 7ג. קנס האחוזונים ו-pinball, מול שבועות 5-6 ---------------------------------------
+# קנס האחוזונים מההרצאה (לפי שבוע) עם טעות התקן שלו בין 5 הקבוצות, ו-pinball לכל
+# אחוזון. השיטות של שבוע 6 (טבלאות לפי שבוע או חלון יומי) נכנסות מהפלטים שלהן,
+# בקנס בלבד (החלטה 6).
+penalty_tab <- do.call(rbind, lapply(names(Q_eval), function(ev) do.call(rbind, lapply(MODEL_NAMES, function(m) {
+  Q <- Q_eval[[ev]][[m]]
+  data.frame(model = m, evaluation = ev, penalty = penalty_total(Q), penalty_se = penalty_se(Q),
+             t(setNames(penalty_by_pct(Q), paste0("penalty_", PCT_LABELS))),
+             t(setNames(sapply(seq_along(PERCENTILES), function(j) pinball(train$bpd, Q[, j], PERCENTILES[j])),
+                        paste0("pinball_", PCT_LABELS))))
+}))))
+w6_rows <- w6_pen[!grepl("week5", w6_pen$method), ]
+w6_rows <- data.frame(model = paste0("week 6: ", w6_rows$method),
+                      evaluation = ifelse(w6_rows$evaluation == "cv", "hidden", "fitted"),
+                      penalty = w6_rows$penalty, penalty_se = w6_rows$penalty_se)
+w6_rows[setdiff(names(penalty_tab), names(w6_rows))] <- NA
+penalty_tab <- rbind(penalty_tab, w6_rows[, names(penalty_tab)])
+penalty_tab <- penalty_tab[order(match(penalty_tab$evaluation, names(Q_eval)), penalty_tab$penalty), ]
+save_table(penalty_tab, "07_penalty")
+cat("\nPercentile penalty (lower = better):\n")
+print(penalty_tab[, c("model", "evaluation", "penalty", "penalty_se", paste0("penalty_", PCT_LABELS))],
+      digits = 3, row.names = FALSE)
+
+# ---- 7ד. היום בתוך השבוע, והקצוות ----------------------------------------------------
+# שבוע 6 הראה שעקומה שקבועה לכל שבוע מוטה בתוך השבוע: ביום הראשון יותר מדי
+# מדידות מתחתיה, וביום האחרון מעט מדי. עקומה לפי גיל מדויק לא אמורה לסבול מזה.
+# בודקים על הריונות מוסתרים: אחוז מתחת לעקומה לכל יום בשבוע (0 = היום הראשון.
+# יום 280 = יום 7 של שבוע 39, מצורף ליום 6), עם רווחי סמך ב-bootstrap לפי הריון.
+# אותו כלי משמש גם לקצוות: חצאי שבוע 14 ושבוע 39 (שלב 5ב העלה חשד בשבוע 14).
+# g = קבוצה לכל מדידה (NA = לא נכנסת). מחזיר שיעורים וחזרות bootstrap.
+boot_group <- function(flags, g, reps = BOOT_REPS, seed = 2026) {
+  keep <- !is.na(g)
+  lv <- sort(unique(g[keep])); gi <- match(g[keep], lv)
+  rates <- function(wt) rowsum(flags[keep, , drop = FALSE] * wt, gi) / as.vector(rowsum(wt, gi))
+  set.seed(seed)
+  bt <- array(NA_real_, c(reps, length(lv), ncol(flags)))
+  for (b in seq_len(reps)) {
+    wt <- tabulate(sample.int(n_preg, n_preg, replace = TRUE), nbins = n_preg)[preg_idx][keep]
+    bt[b, , ] <- rates(wt)
+  }
+  list(levels = lv, n = as.vector(table(gi)), obs = rates(rep(1, sum(keep))), boot = bt)
+}
+group_frame <- function(res, model) data.frame(
+  model = model, group = rep(res$levels, length(PCT)), n_scans = rep(res$n, length(PCT)),
+  percentile = rep(PCT, each = length(res$levels)), observed_pct = 100 * as.vector(res$obs),
+  ci_low_pct = 100 * as.vector(apply(res$boot, c(2, 3), quantile, 0.025, names = FALSE)),
+  ci_high_pct = 100 * as.vector(apply(res$boot, c(2, 3), quantile, 0.975, names = FALSE)))
+
+day_group <- pmin(train$day_in_week, 6)
+day_models <- c("quantile regression", "week 5 normal spline", "hadlock")
+day_res <- lapply(setNames(day_models, day_models), function(m) boot_group(flags_eval$hidden[[m]], day_group))
+day_in_week <- do.call(rbind, lapply(day_models, function(m) group_frame(day_res[[m]], m)))
+names(day_in_week)[names(day_in_week) == "group"] <- "day_in_week"
+day_in_week$difference_pp <- day_in_week$observed_pct - day_in_week$percentile
+save_table(day_in_week, "07_day_in_week")
+# סיכום: היום הראשון פחות היום האחרון, ברווח סמך. אם רווח הסמך מכיל 0, אין הטיה ניכרת.
+day_summary <- do.call(rbind, lapply(day_models, function(m) {
+  r <- day_res[[m]]; first <- 1; last <- length(r$levels)
+  d_boot <- 100 * (r$boot[, first, ] - r$boot[, last, ])
+  data.frame(model = m, percentile = PCT,
+             first_day_pct = 100 * r$obs[first, ], last_day_pct = 100 * r$obs[last, ],
+             first_minus_last_pp = 100 * (r$obs[first, ] - r$obs[last, ]),
+             ci_low_pp = apply(d_boot, 2, quantile, 0.025, names = FALSE),
+             ci_high_pp = apply(d_boot, 2, quantile, 0.975, names = FALSE))
+}))
+day_summary$zero_in_ci <- day_summary$ci_low_pp <= 0 & 0 <= day_summary$ci_high_pp
+save_table(day_summary, "07_day_in_week_summary")
+cat("\nDay in week (hidden pregnancies): first day minus last day, pp:\n")
+print(day_summary, digits = 3, row.names = FALSE)
+
+# הקצוות: חצי שבוע ראשון ושני של שבוע 14 ושל שבוע 39, על הריונות מוסתרים
+edge_group <- ifelse(train$week == 14, ifelse(train$pregweek < 14.5, "14.0-14.5", "14.5-15.0"),
+                     ifelse(train$week == 39, ifelse(train$pregweek < 39.5, "39.0-39.5", "39.5-40.0"), NA))
+edge_check <- do.call(rbind, lapply(day_models, function(m)
+  group_frame(boot_group(flags_eval$hidden[[m]], edge_group), m)))
+names(edge_check)[names(edge_check) == "group"] <- "age_range"
+edge_check$difference_pp <- edge_check$observed_pct - edge_check$percentile
+edge_check$nominal_in_ci <- edge_check$ci_low_pct <= edge_check$percentile & edge_check$percentile <= edge_check$ci_high_pct
+save_table(edge_check, "07_edge_check")
+cat("\nEdges (hidden pregnancies), % below each curve:\n")
+print(edge_check[edge_check$model == "quantile regression", ], digits = 3, row.names = FALSE)
+
+# ---- 7ה. התאמת יתר -----------------------------------------------------------------------
+# אם המודל לומד רעש, הוא נראה טוב יותר על הנתונים שעליהם הותאם מאשר על הריונות
+# מוסתרים. משווים את הקנס ואת מספר השבועות מחוץ לרווח הסמך בשתי ההערכות.
+overfit_check <- do.call(rbind, lapply(MODEL_NAMES[1:2], function(m) {
+  pen <- function(ev) penalty_tab$penalty[penalty_tab$model == m & penalty_tab$evaluation == ev]
+  out <- function(ev) totals$weeks_outside_ci[totals$model == m & totals$evaluation == ev]
+  data.frame(model = m, penalty_fitted = pen("fitted"), penalty_hidden = pen("hidden"),
+             penalty_increase_pct = 100 * (pen("hidden") / pen("fitted") - 1),
+             weeks_outside_fitted = out("fitted"), weeks_outside_hidden = out("hidden"))
+}))
+save_table(overfit_check, "07_overfit_check")
+cat("\nOverfitting check:\n")
+print(overfit_check, digits = 3, row.names = FALSE)
+
+# ---- 7ו. בדיקות שהקוד נכון -----------------------------------------------------------------
+# (1) הכיסוי של שבוע 5 ושל Hadlock על הנתונים שעליהם הותאמו משחזר בדיוק את מה ששבוע
+#     5 שמר (07_coverage_summary.csv שם): אותם שיעורים ואותו מספר שבועות מחוץ לרווח.
+#     בודק את below_matrix, cov_rates ו-boot_cov יחד.
+# (2) הספליין הנורמלי של שבוע 5 על הריונות מוסתרים: אותו קנס כמו בשבוע 6.
+# (3) רגרסיית הקוונטילים על הריונות מוסתרים: אותו קנס כמו בשלבים 2-3 (שם ב-"fn").
+w5_cov_saved <- read.csv(file.path(WEEK5_DIR, "07_coverage_summary.csv"))
+cmp_w5 <- function(our_model, their_model) {
+  ours <- coverage_summary[coverage_summary$model == our_model & coverage_summary$evaluation == "fitted" &
+                             coverage_summary$percentile != "total of 130", ]
+  theirs <- w5_cov_saved[w5_cov_saved$model == their_model, ]
+  c(rate = max(abs(ours$all_observed_pct - theirs$all_observed_pct)),
+    weeks = sum(ours$weeks_outside_ci != theirs$weeks_outside_ci))
+}
+chk_w5 <- cmp_w5("week 5 normal spline", "spline")
+chk_had <- cmp_w5("hadlock", "hadlock")
+qr_cv_stage3 <- penalty_compare$penalty_cv[penalty_compare$method == "chosen (paired SE)"]
+checks7 <- data.frame(check = c(
+    "week 5 spline, fitted: overall % below = week 5 output (max diff, pp)",
+    "week 5 spline, fitted: weeks outside CI = week 5 output (percentiles that differ)",
+    "Hadlock: overall % below = week 5 output (max diff, pp)",
+    "Hadlock: weeks outside CI = week 5 output (percentiles that differ)",
+    "week 5 spline, hidden: penalty = week 6 output",
+    "quantile regression, hidden: penalty (br) = stage 3 (fn)"),
+  value = c(chk_w5[["rate"]], chk_w5[["weeks"]], chk_had[["rate"]], chk_had[["weeks"]],
+            abs(penalty_tab$penalty[penalty_tab$model == "week 5 normal spline" & penalty_tab$evaluation == "hidden"] - w5_cv_saved),
+            abs(penalty_tab$penalty[penalty_tab$model == "quantile regression" & penalty_tab$evaluation == "hidden"] - qr_cv_stage3)),
+  tolerance = c(1e-9, 0, 1e-9, 0, 1e-9, 1e-9))
+checks7$passed <- checks7$value <= checks7$tolerance
+save_table(checks7, "07_checks")
+cat("\nStage 7 checks:\n")
+print(checks7, digits = 3, row.names = FALSE)
+
+# ---- 7ז. גרף: אחוז מתחת לכל עקומה, לפי שבוע, על הריונות מוסתרים ---------------------------
+# כמו 07_percentile_coverage של שבוע 5, אבל על הריונות מוסתרים (המדד הראשי).
+# המודל החדש עם רווחי סמך, שבוע 5 ו-Hadlock בלי, כדי שהגרף יהיה קריא.
+# Kurmanavicius בטבלאות בלבד (החלטה 6): הערכים שלו רחוקים כל כך שהציר היה נמתח.
+save_plot("07_percentile_coverage", function() {
+  op <- par(mfrow = c(2, 3), mar = c(4.2, 4.4, 2.6, 0.8), mgp = c(2.6, 0.7, 0))
+  on.exit(par(op))
+  plot_models <- c("hadlock", "week 5 normal spline", "quantile regression")
+  cols <- c("quantile regression" = COL_NEW, "week 5 normal spline" = COL_ALT, hadlock = COL_OLD)
+  ltys <- c("quantile regression" = 1, "week 5 normal spline" = 2, hadlock = 1)
+  lwds <- c("quantile regression" = 2.5, "week 5 normal spline" = 1.8, hadlock = 1.8)
+  for (p in PCT) {
+    d <- cov_by_week[cov_by_week$evaluation == "hidden" & cov_by_week$percentile == p &
+                       cov_by_week$model %in% plot_models, ]
+    d$wk <- as.numeric(d$week)
+    s <- d[d$model == "quantile regression", ]
+    span <- range(c(d$observed_pct, s$ci_low_pct, s$ci_high_pct, p))
+    plot(NA, xlim = c(14, 39), ylim = span + c(-0.3, 0.3), xaxt = "n", las = 1,
+         xlab = heb("שבוע הריון"), ylab = heb("אחוז מתחת לעקומה"), main = heb(paste("אחוזון", p)))
+    week_axis()
+    abline(h = p, col = "grey40", lty = 2)
+    arrows(s$wk, s$ci_low_pct, s$wk, s$ci_high_pct, angle = 90, code = 3, length = 0.02,
+           col = alpha_col(COL_NEW, 0.6))
+    for (m in plot_models) {
+      z <- d[d$model == m, ]
+      lines(z$wk, z$observed_pct, col = cols[m], lty = ltys[m], lwd = lwds[m], type = "o", pch = 16, cex = 0.5)
+    }
+  }
+  plot.new()
+  legend("center", bty = "n", lty = c(1, 2, 1, 2), lwd = c(2.5, 1.8, 1.8, 1),
+         col = c(COL_NEW, COL_ALT, COL_OLD, "grey40"), pch = c(16, 16, 16, NA),
+         legend = c(heb("רגרסיית קוונטילים"), heb("שבוע 5 נורמלי"), "Hadlock", heb("האחוז הנקוב")))
+  text(0.5, 0.08, heb("קווים אנכיים: רווח סמך 95%"), cex = 0.85, col = "grey30")
+}, width = 13, height = 8, pointsize = PLOT_PT_SLIDE)
+
+cat("\nStage 7 done.\n")
 
 ## ======================== 8. סיכום ===========================================
 # מטרה: תשובה לשאלת השבוע: האם התאמה ישירה לאחוזונים טובה יותר מהשיטה

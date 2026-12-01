@@ -1,0 +1,3 @@
+"model","penalty_fitted","penalty_hidden","penalty_increase_pct","weeks_outside_fitted","weeks_outside_hidden"
+"quantile regression",0.0225031515666298,0.0219878787355847,-2.28978074257484,13,16
+"week 5 normal spline",0.0352384509811957,0.0359383814963972,1.98626924768941,30,31

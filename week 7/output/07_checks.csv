@@ -1,0 +1,7 @@
+"check","value","tolerance","passed"
+"week 5 spline, fitted: overall % below = week 5 output (max diff, pp)",4.2632564145606e-14,1e-09,TRUE
+"week 5 spline, fitted: weeks outside CI = week 5 output (percentiles that differ)",0,0,TRUE
+"Hadlock: overall % below = week 5 output (max diff, pp)",4.79616346638068e-14,1e-09,TRUE
+"Hadlock: weeks outside CI = week 5 output (percentiles that differ)",0,0,TRUE
+"week 5 spline, hidden: penalty = week 6 output",4.85722573273506e-17,1e-09,TRUE
+"quantile regression, hidden: penalty (br) = stage 3 (fn)",0,1e-09,TRUE
