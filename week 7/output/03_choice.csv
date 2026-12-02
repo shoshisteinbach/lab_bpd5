@@ -1,6 +1,6 @@
 "percentile","separate_choice","common_structure","final_choice","common_excess_paired_se","preset_separate_choice","preset_final_choice","penalty_final","penalty_preset","penalty_week5_normal"
 3,"week 5: 21, 23, 26","week 5: 21, 23, 26","week 5: 21, 23, 26",0,"equal width, 2 knots","equal width, 2 knots",0.0187755025467696,0.0400959756433015,0.0547716824093838
-5,"week 5: 21, 23, 26","week 5: 21, 23, 26","week 5: 21, 23, 26",0,"equal width, 2 knots","equal width, 2 knots",0.0229056128783908,0.0410148621526778,0.0365132954369783
+5,"week 5: 21, 23, 26","week 5: 21, 23, 26","week 5: 21, 23, 26",0,"equal width, 2 knots","equal width, 2 knots",0.0229056128783908,0.0410148621526779,0.0365132954369783
 10,"week 5: 21, 23, 26","week 5: 21, 23, 26","week 5: 21, 23, 26",0,"equal width, 2 knots","equal width, 2 knots",0.0208374795102458,0.0484919505460786,0.02508094703043
 95,"week 5: 21, 23, 26","week 5: 21, 23, 26","week 5: 21, 23, 26",0,"poly 3","equal width, 2 knots",0.0242623131981516,0.0381916752431365,0.0332701125197879
-97.5,"equal width, 2 knots","week 5: 21, 23, 26","week 5: 21, 23, 26",0.632399283454722,"poly 3","equal width, 2 knots",0.0231584855443658,0.0285989317446723,0.0300558700854063
+97.5,"equal width, 2 knots","week 5: 21, 23, 26","week 5: 21, 23, 26",0.632399407318486,"poly 3","equal width, 2 knots",0.0231584855443658,0.0285989317446723,0.0300558700854063

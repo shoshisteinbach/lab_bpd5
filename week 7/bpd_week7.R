@@ -11,11 +11,12 @@
 #    3. בחירת המודל לכל אחוזון, ויציבות הבחירה
 #    4. המודלים הסופיים: נוסחה לכל אחוזון, וטבלת אחוזונים לכל שבוע
 #    5. בדיקות תקינות של העקומות: חציות, עלייה לאורך ההריון, קצוות
-#    6. הגרף המרכזי: הנתונים ועל גבם עקומות האחוזונים
+#    6. גרפים: הגרף המרכזי (הנתונים ועל גבם עקומות האחוזונים), השיטה והבחירה
 #    7. טיב ההתאמה, בלי קובץ הבדיקה
 #    8. סיכום: רגרסיית קוונטילים מול השיטה הנורמלית של שבוע 5
 #
-#  להריץ מתיקיית השורש: Rscript "week 7/bpd_week7.R". זמן ריצה: כ-9 דקות.
+#  להריץ מתיקיית השורש: Rscript "week 7/bpd_week7.R". זמן ריצה: דקה וחצי עד 9 דקות,
+#  תלוי במחשב. אחר כך, למצגת: python3 "week 7/build_slides.py"
 #
 #  *** לפני ההרצה הראשונה: להתקין את החבילה quantreg (פעם אחת בכל מחשב) ***
 #      Rscript -e "install.packages('quantreg', repos = 'https://cloud.r-project.org')"
@@ -936,15 +937,268 @@ print(asym_overall, digits = 3, row.names = FALSE)
 
 cat("\nStage 5 done.\n")
 
-## ======================== 6. הגרף המרכזי =====================================
-# מטרה: דרישת המטלה: הנתונים, ועל גבם האחוזונים של הרגרסיה.
-# מה צריך להיות כאן (PLOT_PT_SLIDE, heb() לכל טקסט עברי):
-#   - 06_quantile_curves.png: נקודות הנתונים באפור, חמש העקומות בכתום, Hadlock
-#     בכחול מקווקו, ונקודות האחוזון האמפירי השבועי (weekly_empirical)
-#   - 06_vs_week5.png: רגרסיית הקוונטילים מול הספליין הנורמלי של שבוע 5
-#     (אפור-כחלחל). ההבדל העיקרי צפוי בזנב התחתון
-#   - אולי: הגדלה של הקצוות (שבועות 14-17 ו-36-40)
-# אחרי שמירה: לפתוח ולבדוק תוויות, חפיפות ומקרא.
+## ======================== 6. גרפים: העקומות, השיטה והבחירה ===================
+# מטרה: דרישת המטלה: הנתונים, ועל גבם האחוזונים של הרגרסיה (06_quantile_curves),
+# ושאר הגרפים של העקומות, השיטה והבחירה, למצגת. כל גרף נשמר בדיוק בגודל שבו
+# הוא נכנס לשקף (אינצ'ים), עם pointsize = PLOT_PT_SLIDE, כך שגודל הטקסט בגרף
+# זהה לגודל הטקסט בשקף. גרפי הכיסוי (שצריכים את סעיף 7) נמצאים בסעיף 7ח.
+# צבעים (סעיף 0ב): כתום = רגרסיית הקוונטילים, אפור-כחלחל = הספליין הנורמלי של
+# שבוע 5, אפור-כחלחל בהיר = חלופה שנשקלה, כחול = Hadlock, אפור = נתונים ויעד.
+# פלטים: 06_quantile_curves.png, 06_pinball_loss.png, 06_candidates.png,
+#        06_rule_choice.png, 06_asymmetry.png, 06_edges_zoom.png
+
+COL_ALT_LT <- "#A9B5BE"      # חלופה שנשקלה, בגוון בהיר (כמו בשבוע 6)
+COL_TARGET <- "grey45"       # הערך הרצוי (קו מקווקו)
+AX_CEX <- 0.85               # תוויות השנתות: כ-13.5 נקודות, כמו בגרפי שבוע 6
+
+# שמות המועמדים בעברית, כטקסט מוכן לגרף: "ספליין 21 23 26", "פולינום מדרגה 3".
+# בגרף הקשרים בלי פסיקים: heb() מציבה פיסוק שצמוד למספר בצד הלא נכון (נבדק מול
+# תצוגה של דפדפן). פיסוק שצמוד למילה עברית מוצג נכון.
+knots_txt <- function(spec_text) gsub(",", "", sub("spline \\| knots: ", "", spec_text))
+cand_heb <- function(spec_text) {
+  heb(ifelse(grepl("^poly", spec_text), paste("פולינום מדרגה", sub("poly deg ", "", spec_text)),
+             paste("ספליין", knots_txt(spec_text))))
+}
+
+# ---- 6א. הגרף המרכזי: הנתונים ועקומות האחוזונים -------------------------------
+# משמאל: כל ההריון. מימין: הגדלה של הזנב התחתון בשבועות 21-27, שם האחוזון של
+# כל שבוע משתנה הכי מהר ושם Hadlock רחוק מהנתונים. נקודות לבנות: האחוזון של כל
+# שבוע בנפרד (ממוקם בגיל הממוצע של השבוע), לבדיקה בעין שהעקומה עוברת דרכן.
+ZOOM_W <- c(21, 27)
+save_plot("06_quantile_curves", function() {
+  w <- seq(14, 40, 0.05)
+  wz <- seq(ZOOM_W[1], ZOOM_W[2], 0.02)
+  low <- 1:3                                       # P3, P5, P10
+  in_zoom <- weekly_empirical$week >= ZOOM_W[1] & weekly_empirical$week < ZOOM_W[2]
+  z_vals <- c(sapply(PERCENTILES[low], function(p) c(qr_q(wz, p), had_q(wz, p))),
+              unlist(weekly_empirical[in_zoom, PCT_LABELS[low]]))
+  z_y <- c(floor(min(z_vals)) - 1, ceiling(max(z_vals)) + 1)
+  layout(matrix(1:2, 1), widths = c(1.45, 1))
+  # --- כל ההריון
+  par(mar = c(3.6, 3.9, 0.6, 4.2), mgp = c(2.3, 0.6, 0))
+  plot(train$pregweek, train$bpd, pch = 16, cex = 0.18, col = alpha_col(COL_BULK, 0.10),
+       xlim = c(14, 40), ylim = c(10, 110), xaxt = "n", yaxt = "n", xaxs = "i",
+       xlab = heb("שבוע הריון"), ylab = heb("BPD במ\"מ"), panel.first = soft_grid(seq(10, 110, 10)))
+  axis(1, at = seq(14, 40, 2), cex.axis = AX_CEX)
+  axis(1, at = 14:40, labels = FALSE, tcl = -0.25)
+  axis(2, at = seq(10, 110, 10), las = 1, cex.axis = AX_CEX)
+  for (p in PERCENTILES) lines(w, had_q(w, p), col = COL_OLD, lwd = 1.4, lty = 2)
+  for (p in PERCENTILES) lines(w, qr_q(w, p), col = COL_NEW, lwd = 2)
+  rect(ZOOM_W[1], z_y[1], ZOOM_W[2], z_y[2], border = "grey20", lwd = 1.2)
+  text(ZOOM_W[2] + 0.3, z_y[1] + 2.5, heb("הגדלה מימין"), adj = 0, cex = 0.75, col = "grey20")
+  # תוויות ישירות בקצה: שתי קבוצות, כי בשבוע 40 העקומות במרחק של כ-1 מ"מ
+  par(xpd = NA)
+  text(40.3, mean(sapply(PERCENTILES[4:5], qr_q, w = 40)), "P95, P97.5", adj = 0, cex = 0.75, col = COL_NEW, font = 2)
+  text(40.3, mean(sapply(PERCENTILES[1:3], qr_q, w = 40)), "P3, P5, P10", adj = 0, cex = 0.75, col = COL_NEW, font = 2)
+  par(xpd = FALSE)
+  legend("bottomright", bty = "n", cex = 0.8, seg.len = 2.2, y.intersp = 1.1,
+         lty = c(1, 2, NA, NA), lwd = c(2, 1.4, NA, NA), pch = c(NA, NA, 21, 16),
+         pt.bg = "white", pt.cex = c(NA, NA, 1, 0.6),
+         col = c(COL_NEW, COL_OLD, "grey15", alpha_col(COL_BULK, 0.5)),
+         legend = c(heb("רגרסיית קוונטילים"), "Hadlock", heb("האחוזון של כל שבוע בנפרד"), heb("מדידות")))
+  # --- הגדלה: P3, P5, P10 בשבועות 21-27
+  par(mar = c(3.6, 3.2, 0.6, 3.4))
+  keep <- train$pregweek >= ZOOM_W[1] & train$pregweek <= ZOOM_W[2]
+  plot(train$pregweek[keep], train$bpd[keep], pch = 16, cex = 0.25, col = alpha_col(COL_BULK, 0.12),
+       xlim = ZOOM_W, ylim = z_y, xaxt = "n", yaxt = "n", xaxs = "i", yaxs = "i",
+       xlab = heb("שבוע הריון"), ylab = "",
+       panel.first = abline(v = ZOOM_W[1]:ZOOM_W[2], h = seq(z_y[1], z_y[2], 2), col = "grey92"))
+  axis(1, at = ZOOM_W[1]:ZOOM_W[2], cex.axis = AX_CEX)
+  axis(2, at = seq(z_y[1], z_y[2], 2), las = 1, cex.axis = AX_CEX)
+  for (j in low) lines(wz, had_q(wz, PERCENTILES[j]), col = COL_OLD, lwd = 1.6, lty = 2)
+  for (j in low) lines(wz, qr_q(wz, PERCENTILES[j]), col = COL_NEW, lwd = 2.4)
+  for (j in low) points(weekly_empirical$mean_age[in_zoom], weekly_empirical[[PCT_LABELS[j]]][in_zoom],
+                        pch = 21, bg = "white", col = "grey15", cex = 1.05)
+  box()
+  par(xpd = NA)
+  y_end <- sapply(PERCENTILES[low], qr_q, w = ZOOM_W[2])
+  text(ZOOM_W[2] + 0.08, y_end, PCT_LABELS[low], adj = 0, cex = 0.75, col = COL_NEW, font = 2)
+  par(xpd = FALSE)
+}, width = 8.3, height = 4.75, pointsize = PLOT_PT_SLIDE)
+
+# ---- 6ב. הקנס של רגרסיית הקוונטילים, באופן אינטואיטיבי ---------------------------
+# לאחוזון 3: מדידה מתחת לעקומה נקנסת ב-0.97 לכל מ"מ, ומעליה ב-0.03 לכל מ"מ.
+# לייחוס, החציון: 0.5 לכל מ"מ לשני הצדדים. ציור של הנוסחה, לא של נתונים.
+save_plot("06_pinball_loss", function() {
+  u <- seq(-3, 3, 0.01)
+  loss <- function(u, p) u * (p - (u < 0))
+  par(mar = c(4.6, 3.9, 0.6, 0.8), mgp = c(2.4, 0.6, 0))
+  plot(NA, xlim = c(-3, 3), ylim = c(0, 3), xaxt = "n", yaxt = "n", xaxs = "i", yaxs = "i",
+       xlab = heb("המדידה פחות העקומה, במ\"מ"), ylab = heb("הקנס של המדידה"),
+       panel.first = abline(v = -3:3, h = 0:3, col = "grey92"))
+  axis(1, at = -3:3, cex.axis = AX_CEX)
+  axis(2, at = 0:3, las = 1, cex.axis = AX_CEX)
+  abline(v = 0, col = "grey40")
+  lines(u, loss(u, 0.5), col = COL_TARGET, lwd = 1.8, lty = 2)
+  lines(u, loss(u, 0.03), col = COL_NEW, lwd = 3)
+  text(-1.45, 2.05, heb("מתחת לעקומה"), col = COL_NEW, font = 2, cex = 0.85, adj = 0)
+  text(-1.45, 1.8, heb("0.97 לכל מ\"מ"), col = COL_NEW, cex = 0.85, adj = 0)
+  text(2.92, 0.22, heb("מעל העקומה 0.03 לכל מ\"מ"), col = COL_NEW, font = 2, cex = 0.85, adj = 1)
+  text(2.9, 1.78, heb("חציון 0.5 לכל צד"), col = COL_TARGET, cex = 0.8, adj = 1)
+  # מתחת לציר: איזה צד הוא מתחת לעקומה ואיזה מעליה
+  mtext(heb("← מתחת לעקומה"), side = 1, line = 3.4, at = -1.5, cex = 0.75, col = "grey30")
+  mtext(heb("מעל העקומה →"), side = 1, line = 3.4, at = 1.5, cex = 0.75, col = "grey30")
+  legend("top", bty = "n", cex = 0.8, lty = c(1, 2), lwd = c(3, 1.8), col = c(COL_NEW, COL_TARGET),
+         legend = c(heb("אחוזון 3"), heb("חציון, לייחוס")), horiz = TRUE, inset = 0.01)
+}, width = 6.2, height = 4.4, pointsize = PLOT_PT_SLIDE)
+
+# ---- 6ג. המועמדים: קנס האחוזונים של כל מועמד, על הריונות מוסתרים ----------------
+# הקנס הכולל = ממוצע הקנס של חמשת האחוזונים (כמו penalty_total). זו לא אמת המידה
+# שלפיה בחרנו (pinball, החלטה 4), אלא בדיקה בלתי תלויה של אותה בחירה, במדד
+# המוכר משבועות 4-6. קו מקווקו: הספליין הנורמלי של שבוע 5, באותה בדיקה.
+cand_scores <- all_scores[all_scores$kind == "candidate", ]
+cand_summary <- aggregate(cbind(penalty, max_weekly_gap_pp, pinball) ~ candidate + spec + family + coefs,
+                          cand_scores, mean)
+cand_summary$max_weekly_gap_pp <- tapply(cand_scores$max_weekly_gap_pp, cand_scores$candidate, max)[cand_summary$candidate]
+cand_summary$chosen <- cand_summary$candidate == rule$common
+cand_summary$preset <- cand_summary$candidate == unique(rule_preset$final)[1]
+cand_summary <- cand_summary[order(cand_summary$penalty), ]
+w5_penalty_cv <- penalty_total(Q_w5_cv)
+save_plot("06_candidates", function() {
+  d <- cand_summary[nrow(cand_summary):1, ]        # הטוב ביותר למעלה
+  cols <- ifelse(d$chosen, COL_NEW, ifelse(d$family == "poly", COL_ALT_LT, COL_ALT))
+  xmax <- 0.11
+  shown <- pmin(d$penalty, xmax)
+  par(mar = c(3.4, 11.2, 1.6, 3.0), mgp = c(2.2, 0.6, 0))
+  y <- barplot(shown, horiz = TRUE, col = cols, border = NA, xlim = c(0, xmax), xaxt = "n",
+               space = 0.35, xaxs = "i")
+  abline(v = seq(0, 0.10, 0.02), col = "grey92")
+  barplot(shown, horiz = TRUE, col = cols, border = NA, add = TRUE, xaxt = "n", space = 0.35)
+  axis(1, at = seq(0, 0.10, 0.02), labels = formatC(seq(0, 0.10, 0.02), format = "f", digits = 2), cex.axis = AX_CEX)
+  mtext(heb("קנס האחוזונים, ממוצע חמשת האחוזונים. נמוך יותר = טוב יותר"), side = 1, line = 2.2, cex = 0.8)
+  ok <- d$penalty <= xmax & !d$chosen
+  text(d$penalty[ok], y[ok], formatC(d$penalty[ok], format = "f", digits = 4), pos = 4, cex = 0.72, xpd = NA,
+       col = "grey20")
+  # המודל שנבחר: הערך בתוך העמודה, כדי שהקו של שבוע 5 לא יחצה אותו
+  text(d$penalty[d$chosen] - 0.001, y[d$chosen], formatC(d$penalty[d$chosen], format = "f", digits = 4),
+       adj = 1, cex = 0.72, col = "white", font = 2)
+  # עמודה שחורגת מהציר: קטועה, והערך כתוב בתוכה
+  for (k in which(d$penalty > xmax)) {
+    polygon(xmax - c(0.0062, 0.0042, 0.0027, 0.0047), y[k] + c(-0.55, -0.55, 0.55, 0.55), col = "white", border = NA)
+    text(xmax - 0.0068, y[k], formatC(d$penalty[k], format = "f", digits = 4), pos = 2, cex = 0.72, col = "grey15")
+  }
+  par(xpd = NA)
+  text(-0.003, y, cand_heb(d$spec), adj = 1, cex = 0.78, font = ifelse(d$chosen, 2, 1),
+       col = ifelse(d$chosen, COL_NEW, "grey15"))
+  text(xmax + 0.012, y, d$coefs, adj = 0.5, cex = 0.75, col = "grey30")
+  text(xmax + 0.012, max(y) + 0.95, heb("מקדמים"), cex = 0.7, col = "grey30")
+  par(xpd = FALSE)
+  abline(v = w5_penalty_cv, col = COL_ALT, lty = 2, lwd = 1.6)
+  par(xpd = NA)
+  segments(w5_penalty_cv, max(y) + 0.6, w5_penalty_cv, max(y) + 0.95, col = COL_ALT, lty = 2, lwd = 1.6)
+  text(w5_penalty_cv, max(y) + 0.95, heb(paste("שבוע 5 נורמלי", formatC(w5_penalty_cv, format = "f", digits = 4))),
+       pos = 4, offset = 0.2, cex = 0.72, col = COL_ALT)
+  par(xpd = FALSE)
+}, width = 7.5, height = 4.55, pointsize = PLOT_PT_SLIDE)
+
+# ---- 6ד. הכלל שנקבע מראש מול הכלל המתוקן (החלטה 4א) ------------------------------
+# קנס האחוזונים בכל אחוזון ובסך הכול, על הריונות מוסתרים: הבחירה של הכלל המקורי
+# (23, 31) מול הבחירה של הכלל עם טעות תקן מזווגת (21, 23, 26).
+save_plot("06_rule_choice", function() {
+  m <- rbind(c(choice$penalty_preset, penalty_compare$penalty_cv[2]),
+             c(choice$penalty_final, penalty_compare$penalty_cv[1]))
+  colnames(m) <- c(PCT_LABELS, heb("סך הכול"))
+  par(mar = c(2.4, 3.9, 2.4, 0.6), mgp = c(2.5, 0.6, 0))
+  ymax <- 0.06
+  y <- barplot(m, beside = TRUE, col = c(COL_ALT_LT, COL_NEW), border = NA, ylim = c(0, ymax), yaxt = "n",
+               names.arg = rep("", ncol(m)), space = c(0, 0.6), yaxs = "i")
+  abline(h = seq(0, ymax, 0.01), col = "grey92")
+  barplot(m, beside = TRUE, col = c(COL_ALT_LT, COL_NEW), border = NA, add = TRUE, yaxt = "n",
+          names.arg = rep("", ncol(m)), space = c(0, 0.6))
+  axis(2, at = seq(0, ymax, 0.01), labels = formatC(seq(0, ymax, 0.01), format = "f", digits = 2),
+       las = 1, cex.axis = AX_CEX)
+  mtext(heb("קנס האחוזונים"), side = 2, line = 2.9, cex = 0.85)
+  mtext(colnames(m), side = 1, at = colMeans(y), line = 0.6, cex = AX_CEX,
+        font = c(rep(1, 5), 2))
+  text(y, m, formatC(m, format = "f", digits = 4), pos = 3, cex = 0.62, offset = 0.25,
+       col = rep(c("grey25", COL_NEW), ncol(m)))
+  legend("top", horiz = TRUE, bty = "n", fill = c(COL_ALT_LT, COL_NEW), border = NA, cex = 0.8,
+         inset = c(0, -0.13), xpd = NA,
+         legend = c(heb(paste("הכלל המקורי: ספליין", knots_txt(spec_label(candidates[[rule_preset$common]])))),
+                    heb(paste("הכלל המתוקן: ספליין", knots_txt(spec_label(candidates[[rule$common]]))))))
+}, width = 6.9, height = 3.0, pointsize = PLOT_PT_SLIDE)
+
+# ---- 6ה. אסימטריה: הזנב התחתון ארוך יותר ------------------------------------------
+# משמאל: המרחק מהחציון למטה עד P5, ולמעלה עד P95, בכל שבוע 14-40 (05_asymmetry).
+# בשבוע 5 שני המרחקים שווים בהכרח (1.645 סטיות תקן), ולכן יש לו קו אחד.
+# מימין: כמה P3 ו-P5 החדשים נמוכים או גבוהים מאלה של שבוע 5 (04_percentiles_by_week).
+save_plot("06_asymmetry", function() {
+  wk <- asymmetry$week
+  w5_half <- w5_q(wk, 0.95) - eval_terms(w5_mean_terms, wk)
+  layout(matrix(1:2, 1), widths = c(1, 1))
+  par(mar = c(3.6, 3.9, 2.0, 0.8), mgp = c(2.4, 0.6, 0))
+  yl <- c(2, 8)
+  plot(NA, xlim = c(14, 40), ylim = yl, xaxt = "n", yaxt = "n", xaxs = "i",
+       xlab = heb("שבוע הריון"), ylab = heb("מרחק במ\"מ"),
+       panel.first = abline(v = seq(14, 40, 2), h = yl[1]:yl[2], col = "grey92"))
+  title(main = heb("המרחק מהחציון: למטה מול למעלה"), font.main = 2, cex.main = 0.9, line = 0.7)
+  axis(1, at = seq(14, 40, 2), cex.axis = AX_CEX)
+  axis(1, at = 14:40, labels = FALSE, tcl = -0.25)
+  axis(2, at = yl[1]:yl[2], las = 1, cex.axis = AX_CEX)
+  lines(wk, w5_half, col = COL_ALT, lwd = 1.8, lty = 2)
+  lines(wk, asymmetry$upper_mm, col = COL_NEW, lwd = 1.6)
+  lines(wk, asymmetry$lower_mm, col = COL_NEW, lwd = 3)
+  legend("topleft", bty = "n", cex = 0.75, seg.len = 2, lty = c(1, 1, 2), lwd = c(3, 1.6, 1.8),
+         col = c(COL_NEW, COL_NEW, COL_ALT),
+         legend = c(heb("למטה: מהחציון עד P5"), heb("למעלה: מהחציון עד P95"), heb("שבוע 5 שווה לשני הצדדים")))
+  # --- P3 ו-P5 החדשים פחות אלה של שבוע 5
+  par(mar = c(3.6, 3.9, 2.0, 0.8))
+  pb <- percentiles_by_week
+  yl2 <- c(-1.2, 0.6)
+  plot(NA, xlim = c(14, 40), ylim = yl2, xaxt = "n", yaxt = "n", xaxs = "i",
+       xlab = heb("שבוע הריון"), ylab = heb("הפרש במ\"מ"),
+       panel.first = abline(v = seq(14, 40, 2), h = seq(yl2[1], yl2[2], 0.2), col = "grey92"))
+  title(main = heb("העקומה החדשה פחות שבוע 5"), font.main = 2, cex.main = 0.9, line = 0.7)
+  axis(1, at = seq(14, 40, 2), cex.axis = AX_CEX)
+  axis(1, at = 14:40, labels = FALSE, tcl = -0.25)
+  axis(2, at = seq(yl2[1], yl2[2], 0.2), labels = formatC(seq(yl2[1], yl2[2], 0.2), format = "f", digits = 1),
+       las = 1, cex.axis = AX_CEX)
+  abline(h = 0, col = COL_ALT, lwd = 1.8, lty = 2)
+  lines(pb$week, pb$diff_vs_week5_P5, col = COL_NEW, lwd = 1.6, type = "o", pch = 16, cex = 0.45)
+  lines(pb$week, pb$diff_vs_week5_P3, col = COL_NEW, lwd = 3, type = "o", pch = 16, cex = 0.6)
+  j <- which.min(pb$diff_vs_week5_P3)
+  text(pb$week[j], pb$diff_vs_week5_P3[j], formatC(pb$diff_vs_week5_P3[j], format = "f", digits = 2),
+       pos = 1, cex = 0.72, col = COL_NEW, font = 2)
+  legend("topleft", bty = "n", cex = 0.75, seg.len = 2, lty = c(1, 1, 2), lwd = c(3, 1.6, 1.8),
+         col = c(COL_NEW, COL_NEW, COL_ALT), pch = c(16, 16, NA), pt.cex = c(0.6, 0.45, NA),
+         legend = c("P3", "P5", heb("שבוע 5")), horiz = TRUE, x.intersp = 0.6, text.width = c(2.4, 2.4, 3.2))
+}, width = 8.0, height = 4.4, pointsize = PLOT_PT_SLIDE)
+
+# ---- 6ו. הקצוות: תחילת הטווח, שבועות 14-17 -----------------------------------------
+# העקומה החדשה (מלא) מול שבוע 5 (מקווקו). בשבוע 14 P95 ו-P97.5 החדשים כמעט
+# נוגעים, כי מעליהם רק קומץ מדידות (05_edge_data.csv).
+EDGE_W <- c(14, 17)
+save_plot("06_edges_zoom", function() {
+  w <- seq(EDGE_W[1], EDGE_W[2], 0.01)
+  keep <- train$pregweek <= EDGE_W[2]
+  yl <- c(20, 46)
+  par(mar = c(3.6, 3.9, 0.6, 3.2), mgp = c(2.4, 0.6, 0))
+  plot(train$pregweek[keep], train$bpd[keep], pch = 16, cex = 0.3, col = alpha_col(COL_BULK, 0.15),
+       xlim = EDGE_W, ylim = yl, xaxt = "n", yaxt = "n", xaxs = "i", yaxs = "i",
+       xlab = heb("שבוע הריון"), ylab = heb("BPD במ\"מ"),
+       panel.first = abline(v = seq(EDGE_W[1], EDGE_W[2], 0.5), h = seq(yl[1], yl[2], 2), col = "grey92"))
+  axis(1, at = EDGE_W[1]:EDGE_W[2], cex.axis = AX_CEX)
+  axis(1, at = seq(EDGE_W[1], EDGE_W[2], 0.5), labels = FALSE, tcl = -0.25)
+  axis(2, at = seq(yl[1], yl[2], 2), las = 1, cex.axis = AX_CEX)
+  for (p in PERCENTILES) lines(w, w5_q(w, p), col = COL_ALT, lwd = 1.6, lty = 2)
+  for (p in PERCENTILES) lines(w, qr_q(w, p), col = COL_NEW, lwd = 2.2)
+  box()
+  # המרחק בין P95 ל-P97.5 בשבוע 14, בשני המודלים
+  g_new <- qr_q(14, 0.975) - qr_q(14, 0.95)
+  g_w5 <- w5_q(14, 0.975) - w5_q(14, 0.95)
+  par(xpd = NA)
+  text(EDGE_W[2] + 0.04, sapply(PERCENTILES, qr_q, w = EDGE_W[2]), PCT_LABELS, adj = 0, cex = 0.7, col = COL_NEW, font = 2)
+  par(xpd = FALSE)
+  arrows(14.3, 41.6, 14.03, qr_q(14, 0.975) + 0.4, length = 0.07, col = COL_NEW, lwd = 1.4)
+  text(14.33, 43.6, heb(paste("בשבוע 14 המרחק בין P95 ל-P97.5 הוא", formatC(g_new, format = "f", digits = 2), "מ\"מ")),
+       adj = 0, cex = 0.75, col = COL_NEW, font = 2)
+  text(14.33, 42.2, heb(paste("בשבוע 5 הוא", formatC(g_w5, format = "f", digits = 2), "מ\"מ")),
+       adj = 0, cex = 0.75, col = COL_ALT)
+  legend("bottomright", bty = "n", cex = 0.75, seg.len = 2, lty = c(1, 2), lwd = c(2.2, 1.6),
+         col = c(COL_NEW, COL_ALT), legend = c(heb("רגרסיית קוונטילים"), heb("שבוע 5 נורמלי")))
+}, width = 6.9, height = 4.3, pointsize = PLOT_PT_SLIDE)
+
+cat("\nStage 6 done.\n")
 
 ## ======================== 7. טיב ההתאמה, בלי קובץ הבדיקה ===================
 # מטרה: לבדוק אם העקומות מצליחות. החלטה 5 מפרטת למה כל בדיקה נחוצה.
@@ -961,7 +1215,9 @@ cat("\nStage 5 done.\n")
 # 9 ("מתחת" = bpd < עקומה בלבד, עם is_below מסעיף 0ו, כמו בשלבים 2-3).
 # פלטים: 07_coverage.csv, 07_coverage_summary.csv, 07_penalty.csv,
 #        07_day_in_week.csv, 07_day_in_week_summary.csv, 07_edge_check.csv,
-#        07_overfit_check.csv, 07_checks.csv, 07_percentile_coverage.png
+#        07_overfit_check.csv, 07_checks.csv, 07_percentile_coverage.png, ולמצגת (7ח):
+#        07_week5_lower_tail.png, 07_overall_trap.png, 07_lower_tail_coverage.png,
+#        07_weeks_outside.png, 07_penalty_methods.png
 
 # ---- 7א. ערכי העקומות לכל מדידה, בשתי הערכות -------------------------------------
 # fitted = המודל הותאם על כל קובץ האימון, ונבדק על אותן מדידות.
@@ -1191,10 +1447,208 @@ save_plot("07_percentile_coverage", function() {
   text(0.5, 0.08, heb("קווים אנכיים: רווח סמך 95%"), cex = 0.85, col = "grey30")
 }, width = 13, height = 8, pointsize = PLOT_PT_SLIDE)
 
+# ---- 7ח. גרפים למצגת: כיסוי, מספר השבועות החריגים, והקנס -----------------------------
+# כמו בסעיף 6: כל גרף בגודל שבו הוא נכנס לשקף, עם PLOT_PT_SLIDE. הכול על הריונות
+# מוסתרים (המדד הראשי). P3 מוצג באותו ציר בשקף הבעיה ובשקף הפתרון, כדי שאפשר
+# יהיה להשוות בעין.
+hid <- cov_by_week[cov_by_week$evaluation == "hidden", ]
+hid$wk <- as.numeric(hid$week)
+cov_of <- function(m, p) hid[hid$model == m & hid$percentile == p, ]
+# ציר y משותף ל-P3 בשני השקפים: כל הערכים ורווחי הסמך של שני המודלים, וגם 3
+p3_span <- range(c(cov_of("week 5 normal spline", 3)[, c("observed_pct", "ci_low_pct", "ci_high_pct")],
+                   cov_of("quantile regression", 3)[, c("observed_pct", "ci_low_pct", "ci_high_pct")], 3))
+P3_YLIM <- c(floor(p3_span[1]) - 1, ceiling(p3_span[2]))     # מקום למקרא בתחתית
+
+# פאנל כיסוי אחד: אחוז מתחת לעקומה לפי שבוע. main = המודל עם רווחי סמך.
+# second = מודל להשוואה, קו מקווקו בלי רווחי סמך (או NULL).
+# שבוע שבו האחוז הנקוב מחוץ לרווח הסמך של main מסומן בנקודה מלאה, ושאר השבועות
+# בנקודה ריקה, כך שרואים בעין את "השבועות החריגים".
+coverage_panel <- function(main, p, col_main, second = NULL, ylim = NULL, title = NULL) {
+  d <- cov_of(main, p)
+  span <- if (is.null(ylim)) {
+    r <- range(c(d$ci_low_pct, d$ci_high_pct, p, if (!is.null(second)) cov_of(second, p)$observed_pct))
+    c(floor(r[1]) - 1, ceiling(r[2]))                       # מקום למקרא בתחתית
+  } else ylim
+  plot(NA, xlim = c(13.5, 39.5), ylim = span, xaxt = "n", yaxt = "n", xaxs = "i", yaxs = "i",
+       xlab = heb("שבוע הריון"), ylab = heb("אחוז מתחת לעקומה"),
+       panel.first = abline(v = seq(14, 38, 2), h = span[1]:span[2], col = "grey92"))
+  if (!is.null(title)) title(main = title, font.main = 2, cex.main = 0.9, line = 0.6)
+  axis(1, at = seq(14, 38, 2), cex.axis = AX_CEX)
+  axis(1, at = 14:39, labels = FALSE, tcl = -0.25)
+  axis(2, at = span[1]:span[2], las = 1, cex.axis = AX_CEX)
+  abline(h = p, col = COL_TARGET, lty = 2, lwd = 1.6)
+  if (!is.null(second)) {
+    z <- cov_of(second, p)
+    lines(z$wk, z$observed_pct, col = COL_ALT, lwd = 1.6, lty = 2, type = "o", pch = 16, cex = 0.45)
+  }
+  arrows(d$wk, d$ci_low_pct, d$wk, d$ci_high_pct, angle = 90, code = 3, length = 0.025,
+         col = alpha_col(col_main, 0.55), lwd = 1.1)
+  lines(d$wk, d$observed_pct, col = col_main, lwd = 2.2)
+  points(d$wk, d$observed_pct, pch = 21, cex = 0.85, lwd = 1.4, col = col_main,
+         bg = ifelse(d$nominal_in_ci, "white", col_main))
+  invisible(sum(!d$nominal_in_ci))
+}
+
+# שקף 2: הבעיה של שבוע 5, P3
+save_plot("07_week5_lower_tail", function() {
+  par(mar = c(3.6, 3.9, 0.6, 0.8), mgp = c(2.4, 0.6, 0))
+  n_out <- coverage_panel("week 5 normal spline", 3, COL_ALT, ylim = P3_YLIM)
+  legend("bottomleft", bty = "n", cex = 0.75, pch = c(21, 21, NA), pt.bg = c(COL_ALT, "white", NA),
+         col = c(COL_ALT, COL_ALT, COL_TARGET), lty = c(NA, NA, 2), lwd = c(1.4, 1.4, 1.6), pt.cex = 0.85,
+         y.intersp = 0.95, inset = c(0.01, 0),
+         legend = c(heb(paste(n_out, "שבועות שבהם 3% מחוץ לרווח הסמך")), heb("3% בתוך רווח הסמך"),
+                    heb("היעד 3%")))
+}, width = 6.95, height = 3.55, pointsize = PLOT_PT_SLIDE)
+
+# שקף 4: מלכודת הבדיקה הכוללת. P10, פולינום מדרגה 3 (מבט ראשון, שלב 1) מול
+# הספליין שנבחר. שניהם רגרסיית קוונטילים על הריונות מוסתרים, ב-"br".
+p10_by_week <- data.frame(
+  week = WEEKS,
+  poly3 = 100 * as.vector(tapply(is_below(train$bpd, Q_look_cv[, 3]), train$week, mean)),
+  chosen = 100 * as.vector(tapply(is_below(train$bpd, Q_qr_cv[, 3]), train$week, mean)))
+p10_overall <- c(poly3 = 100 * mean(is_below(train$bpd, Q_look_cv[, 3])),
+                 chosen = 100 * mean(is_below(train$bpd, Q_qr_cv[, 3])))
+save_plot("07_overall_trap", function() {
+  par(mar = c(3.6, 3.9, 0.6, 0.8), mgp = c(2.4, 0.6, 0))
+  yl <- c(4, 20)
+  plot(NA, xlim = c(13.5, 39.5), ylim = yl, xaxt = "n", yaxt = "n", xaxs = "i", yaxs = "i",
+       xlab = heb("שבוע הריון"), ylab = heb("אחוז מתחת ל-P10"),
+       panel.first = abline(v = seq(14, 38, 2), h = seq(yl[1], yl[2], 2), col = "grey92"))
+  axis(1, at = seq(14, 38, 2), cex.axis = AX_CEX)
+  axis(1, at = 14:39, labels = FALSE, tcl = -0.25)
+  axis(2, at = seq(yl[1], yl[2], 2), las = 1, cex.axis = AX_CEX)
+  abline(h = 10, col = COL_TARGET, lty = 2, lwd = 1.6)
+  lines(p10_by_week$week, p10_by_week$poly3, col = COL_ALT, lwd = 2, type = "o", pch = 16, cex = 0.6)
+  lines(p10_by_week$week, p10_by_week$chosen, col = COL_NEW, lwd = 2.4, type = "o", pch = 16, cex = 0.6)
+  # הערכים הקיצוניים של הפולינום
+  for (j in c(which.max(p10_by_week$poly3), which.min(p10_by_week$poly3))) {
+    up <- p10_by_week$poly3[j] > 10
+    text(p10_by_week$week[j], p10_by_week$poly3[j],
+         heb(paste0(formatC(p10_by_week$poly3[j], format = "f", digits = 2), "% בשבוע ", p10_by_week$week[j])),
+         pos = if (up) 3 else 1, cex = 0.75, col = COL_ALT, font = 2)
+  }
+  legend("topright", bty = "n", cex = 0.75, lty = c(1, 1, 2), lwd = c(2.4, 2, 1.6), pch = c(16, 16, NA),
+         pt.cex = 0.6, col = c(COL_NEW, COL_ALT, COL_TARGET),
+         legend = c(heb(paste("ספליין", knots_txt(spec_label(final_specs[[1]])))), heb("פולינום מדרגה 3"), heb("היעד 10%")))
+}, width = 7.4, height = 4.15, pointsize = PLOT_PT_SLIDE)
+
+# שקף 9: הפתרון. P3 ו-P5, רגרסיית הקוונטילים עם רווחי סמך, מול שבוע 5
+save_plot("07_lower_tail_coverage", function() {
+  par(mfrow = c(1, 2), mar = c(3.6, 3.9, 2.0, 0.6), mgp = c(2.4, 0.6, 0))
+  n3 <- coverage_panel("quantile regression", 3, COL_NEW, "week 5 normal spline", ylim = P3_YLIM, title = heb("אחוזון 3"))
+  n5 <- coverage_panel("quantile regression", 5, COL_NEW, "week 5 normal spline", title = heb("אחוזון 5"))
+  legend("bottomright", bty = "n", cex = 0.72, lty = c(1, 2, 2), lwd = c(2.2, 1.6, 1.6), pch = c(21, 16, NA),
+         y.intersp = 0.95,
+         pt.bg = "white", pt.cex = c(0.85, 0.45, NA), col = c(COL_NEW, COL_ALT, COL_TARGET),
+         legend = c(heb("רגרסיית קוונטילים"), heb("שבוע 5 נורמלי"), heb("היעד")))
+}, width = 8.2, height = 4.3, pointsize = PLOT_PT_SLIDE)
+
+# שקף 10, משמאל: בכמה מתוך 26 השבועות האחוז הנקוב מחוץ לרווח הסמך, לכל אחוזון
+out_models <- c("quantile regression", "week 5 normal spline", "hadlock")
+out_mat <- t(sapply(out_models, function(m) sapply(PCT, function(p)
+  coverage_summary$weeks_outside_ci[coverage_summary$model == m & coverage_summary$evaluation == "hidden" &
+                                      coverage_summary$percentile == as.character(p)])))
+out_tot <- rowSums(out_mat)
+save_plot("07_weeks_outside", function() {
+  par(mar = c(2.4, 3.9, 0.6, 0.6), mgp = c(2.4, 0.6, 0))
+  cols <- c(COL_NEW, COL_ALT, COL_OLD)
+  y <- barplot(out_mat, beside = TRUE, col = cols, border = NA, ylim = c(0, 37), yaxt = "n",
+               names.arg = rep("", length(PCT)), space = c(0, 0.7), yaxs = "i")
+  abline(h = seq(0, 26, 2), col = "grey92")
+  barplot(out_mat, beside = TRUE, col = cols, border = NA, add = TRUE, yaxt = "n",
+          names.arg = rep("", length(PCT)), space = c(0, 0.7))
+  axis(2, at = seq(0, 26, 2), labels = FALSE, tcl = -0.25)
+  axis(2, at = seq(0, 24, 4), las = 1, cex.axis = AX_CEX)
+  mtext(heb("שבועות מתוך 26"), side = 2, line = 2.5, cex = 0.85)
+  mtext(PCT_LABELS, side = 1, at = colMeans(y), line = 0.6, cex = AX_CEX)
+  text(y, out_mat, out_mat, pos = 3, cex = 0.72, offset = 0.2, col = rep(c(COL_NEW, COL_ALT, COL_OLD), length(PCT)))
+  # במודל מושלם: 5% מהשבועות במקרה, כלומר כ-1.3 מתוך 26
+  abline(h = 0.05 * 26, col = COL_TARGET, lty = 2, lwd = 1.4)
+  legend("topright", bty = "n", cex = 0.72, fill = c(cols, NA), border = NA, lty = c(NA, NA, NA, 2),
+         col = c(NA, NA, NA, COL_TARGET), lwd = c(NA, NA, NA, 1.4), y.intersp = 0.95,
+         legend = c(heb(paste("רגרסיית קוונטילים: סך הכול", out_tot[1], "מתוך 130")),
+                    heb(paste("שבוע 5 נורמלי:", out_tot[2])), paste0("Hadlock: ", out_tot[3]),
+                    heb("צפוי במקרה במודל מושלם: 1.3")))
+}, width = 6.0, height = 3.9, pointsize = PLOT_PT_SLIDE)
+
+# שקף 10, מימין: קנס האחוזונים של כל השיטות בקורס, על הריונות מוסתרים, עם טעות
+# תקן. Hadlock רחוק כל כך שהעמודה שלו קטועה (הערך כתוב לידה). Kurmanavicius
+# (0.89) לא נכנס לגרף, רק לכיתוב בשקף.
+pen_hid <- penalty_tab[penalty_tab$evaluation == "hidden" & penalty_tab$model != "kurmanavicius", ]
+pen_names <- c("quantile regression" = "רגרסיית קוונטילים", "week 5 normal spline" = "ספליין נורמלי, שבוע 5",
+               "hadlock" = "Hadlock", "week 6: day_normal" = "חלון יומי נורמלי, שבוע 6",
+               "week 6: week_normal" = "שבועי נורמלי, שבוע 6", "week 6: day_empirical" = "חלון יומי אמפירי, שבוע 6",
+               "week 6: week_empirical" = "שבועי אמפירי, שבוע 6")
+stopifnot(all(pen_hid$model %in% names(pen_names)))
+save_plot("07_penalty_methods", function() {
+  d <- pen_hid[order(-pen_hid$penalty), ]          # הטוב ביותר למעלה
+  cols <- ifelse(d$model == "quantile regression", COL_NEW,
+                 ifelse(d$model == "hadlock", COL_OLD, ifelse(d$model == "week 5 normal spline", COL_ALT, COL_ALT_LT)))
+  xmax <- 0.07
+  shown <- pmin(d$penalty, xmax)
+  par(mar = c(3.4, 10.2, 0.6, 3.4), mgp = c(2.2, 0.6, 0))
+  y <- barplot(shown, horiz = TRUE, col = cols, border = NA, xlim = c(0, xmax), xaxt = "n", space = 0.45, xaxs = "i")
+  abline(v = seq(0, xmax, 0.01), col = "grey92")
+  barplot(shown, horiz = TRUE, col = cols, border = NA, add = TRUE, xaxt = "n", space = 0.45)
+  axis(1, at = seq(0, xmax, 0.01), labels = formatC(seq(0, xmax, 0.01), format = "f", digits = 2), cex.axis = AX_CEX)
+  mtext(heb("קנס האחוזונים. נמוך יותר = טוב יותר"), side = 1, line = 2.2, cex = 0.8)
+  ok <- d$penalty <= xmax
+  segments(d$penalty[ok] - d$penalty_se[ok], y[ok], d$penalty[ok] + d$penalty_se[ok], y[ok], col = "grey15", lwd = 1.2)
+  text(d$penalty[ok] + d$penalty_se[ok], y[ok], formatC(d$penalty[ok], format = "f", digits = 4), pos = 4, cex = 0.72, xpd = NA,
+       col = ifelse(d$model[ok] == "quantile regression", COL_NEW, "grey20"),
+       font = ifelse(d$model[ok] == "quantile regression", 2, 1))
+  # עמודה קטועה: סימן שבירה וערך
+  if (any(!ok)) {
+    yb <- y[!ok]
+    for (k in seq_along(yb)) {
+      polygon(xmax - c(0.0042, 0.0028, 0.0018, 0.0032), yb[k] + c(-0.6, -0.6, 0.6, 0.6), col = "white", border = NA)
+      text(xmax - 0.0045, yb[k], formatC(d$penalty[!ok][k], format = "f", digits = 4), pos = 2, cex = 0.72,
+           col = "white", font = 2)
+    }
+  }
+  par(xpd = NA)
+  text(-0.0015, y, sapply(d$model, function(m) heb(pen_names[[m]])), adj = 1, cex = 0.75,
+       font = ifelse(d$model == "quantile regression", 2, 1),
+       col = ifelse(d$model == "quantile regression", COL_NEW, "grey15"))
+  par(xpd = FALSE)
+}, width = 6.0, height = 3.9, pointsize = PLOT_PT_SLIDE)
+
 cat("\nStage 7 done.\n")
 
 ## ======================== 8. סיכום ===========================================
 # מטרה: תשובה לשאלת השבוע: האם התאמה ישירה לאחוזונים טובה יותר מהשיטה
 # הנורמלית של שבוע 5, והאם השיפור שווה את המחיר (5 נוסחאות במקום 2, חציות).
-# מה צריך להיות כאן: טבלה אחת שמסכמת את המדדים העיקריים לכל השיטות.
-# פלטים: 08_summary.csv
+# טבלה אחת: שורה לכל מודל, כל המדדים על הריונות מוסתרים (חוץ ממבנה המודל).
+# כל ערך נלקח מטבלה שכבר נשמרה בסעיף 7, כך שאין כאן חישוב חדש.
+# פלט: 08_summary.csv
+summary_models <- c("quantile regression", "week 5 normal spline", "hadlock", "kurmanavicius")
+cs_h <- coverage_summary[coverage_summary$evaluation == "hidden", ]
+get_cs <- function(m, p, col) cs_h[[col]][cs_h$model == m & cs_h$percentile == as.character(p)]
+summary_tab <- data.frame(
+  model = summary_models,
+  # כמה נוסחאות וכמה מקדמים צריך כדי לחשב את 5 העקומות. במודלים הנורמליים: נוסחה
+  # לתוחלת ונוסחה לסטיית התקן (ב-Hadlock סטיית התקן קבועה, 3 מ"מ = מקדם אחד)
+  formulas = c(length(PERCENTILES), 2, 2, 2),
+  coefs = c(sum(sapply(final_fits, function(f) nrow(f$terms))), nrow(w5_mean_terms) + nrow(w5_sd_terms), 4, 5),
+  below_P3_pct = sapply(summary_models, get_cs, 3, "all_observed_pct"),
+  below_P5_pct = sapply(summary_models, get_cs, 5, "all_observed_pct"),
+  below_P95_pct = sapply(summary_models, get_cs, 95, "all_observed_pct"),
+  weeks_outside_P3 = sapply(summary_models, get_cs, 3, "weeks_outside_ci"),
+  weeks_outside_of_130 = sapply(summary_models, get_cs, "total of 130", "weeks_outside_ci"),
+  max_weekly_error_pp = sapply(summary_models, function(m)
+    max(abs(cov_by_week$difference_pp[cov_by_week$model == m & cov_by_week$evaluation == "hidden"]))),
+  penalty_hidden = sapply(summary_models, function(m)
+    penalty_tab$penalty[penalty_tab$model == m & penalty_tab$evaluation == "hidden"]),
+  penalty_se = sapply(summary_models, function(m)
+    penalty_tab$penalty_se[penalty_tab$model == m & penalty_tab$evaluation == "hidden"]),
+  # הטיה בתוך השבוע: ההפרש הגדול ביותר בין היום הראשון לאחרון (Kurmanavicius לא נבדק)
+  max_day_bias_pp = sapply(summary_models, function(m)
+    if (m %in% day_summary$model) max(abs(day_summary$first_minus_last_pp[day_summary$model == m])) else NA),
+  # חציות: בשבוע 5, ב-Hadlock וב-Kurmanavicius הסדר מובטח (תוחלת + z כפול סטיית תקן חיובית)
+  crossings_14_40 = c(sum(sanity_checks$n_violations[grepl("^gap", sanity_checks$check)]), 0, 0, 0),
+  row.names = NULL)
+save_table(summary_tab, "08_summary")
+cat("\nSummary (hidden pregnancies):\n")
+print(summary_tab, digits = 3, row.names = FALSE)
+
+cat("\nStage 8 done.\n")

@@ -1,9 +1,9 @@
 "check","value","passed"
 "week 5 model reloaded: in-sample penalty = week 5 output",4.85722573273506e-17,TRUE
-"CV helper + folds: weekly empirical CV penalty = week 6 output",4.16333634234434e-17,TRUE
+"CV helper + folds: weekly empirical CV penalty = week 6 output",3.46944695195361e-17,TRUE
 "spline basis with no knots = cubic polynomial (same column space)",0,TRUE
-"spline: formula in weeks = fitted curve",2.55795384873636e-13,TRUE
-"polynomial: formula in weeks = fitted curve",4.2632564145606e-14,TRUE
+"spline: formula in weeks = fitted curve",1.98951966012828e-13,TRUE
+"polynomial: formula in weeks = fitted curve",2.8421709430404e-14,TRUE
 "pinball loss is minimized at the empirical quantile",0,TRUE
 "bootstrap helper: 95% CI contains the observed rate",0,TRUE
 "quantreg installed",0,TRUE

@@ -1,6 +1,6 @@
 "quantity","value"
-"lower: median minus P5 of residuals (mm)",5.3159056456213
-"upper: P95 minus median of residuals (mm)",4.95298211628889
-"ratio lower / upper",1.07327374111424
+"lower: median minus P5 of residuals (mm)",5.31590564562141
+"upper: P95 minus median of residuals (mm)",4.95298211628902
+"ratio lower / upper",1.07327374111423
 "weeks with ratio > 1",26
 "weeks",27
