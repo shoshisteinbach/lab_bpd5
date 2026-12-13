@@ -1,0 +1,4 @@
+"measure","train_samples_mean","train_samples_low","train_samples_high","train_samples_max","test"
+"measurements",13689.696,13488,13898.075,14056,13291
+"penalty",0.03911765491913,0.0328803269811754,0.0454793051162916,0.0523489946124116,0.0646781448199822
+"outside_ci_of_130",5.763,1,12,17,29

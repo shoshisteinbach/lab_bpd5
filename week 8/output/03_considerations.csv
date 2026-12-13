@@ -1,0 +1,6 @@
+"method","changes_within_week","formula","any_percentile","n_coefficients","tie_rank"
+"polynomial",TRUE,TRUE,TRUE,5,1
+"spline",TRUE,TRUE,TRUE,14,2
+"quantile_regression",TRUE,TRUE,FALSE,35,3
+"weekly_normal",FALSE,FALSE,TRUE,52,4
+"weekly_empirical",FALSE,FALSE,FALSE,130,5

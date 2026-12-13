@@ -1,0 +1,13 @@
+"check","value","passed"
+"polynomial: weekly % below = week 4 output",7.105427357601e-14,TRUE
+"spline: weekly % below = week 5 output",5.6843418860808e-14,TRUE
+"weekly normal: weekly % below = week 6 output",5.6843418860808e-14,TRUE
+"weekly empirical: weekly % below = week 6 output",5.6843418860808e-14,TRUE
+"quantile regression: weekly % below = week 7 output",5.6843418860808e-14,TRUE
+"hadlock: weekly % below = week 7 output",5.6843418860808e-14,TRUE
+"kurmanavicius: weekly % below = week 7 output",5.6843418860808e-14,TRUE
+"penalty of weekly normal = week 6 output",6.93889390390723e-18,TRUE
+"penalty of quantile regression = week 7 output",2.08166817117217e-17,TRUE
+"bootstrap CI (low) of quantile regression = week 7 output",5.6843418860808e-14,TRUE
+"bootstrap CI (high) of quantile regression = week 7 output",5.6843418860808e-14,TRUE
+"AI week 1 table covers every training measurement (missing thresholds)",0,TRUE

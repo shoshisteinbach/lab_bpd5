@@ -1,0 +1,3 @@
+"file","perfect_curve_penalty","combinations","outside_ci_by_chance","mean_noise_pp_P3","mean_noise_pp_P10"
+"train",0.0211319799105406,130,6.5,0.885457813366989,1.55719368842017
+"test",0.0390637475798464,130,6.5,1.63718756144904,2.879209036232
