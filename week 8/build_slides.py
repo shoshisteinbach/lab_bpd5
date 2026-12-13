@@ -99,10 +99,13 @@ def add_para(tf, runs, first, align="r", rtl=True, after=4):
     pPr.set("rtl", "1" if rtl else "0")
     p.space_after = Pt(after)
     for text, size, bold, color in runs:
-        for piece, latin in split_script(text):
-            r = p.add_run()
-            r.text = piece
-            style_run(r, size, bold, color, lang="en-US" if latin else "he-IL")
+        for k, line in enumerate(text.split("\v")):             # \v = ירידת שורה בתוך הפסקה
+            if k:
+                p.add_line_break()
+            for piece, latin in split_script(line):
+                r = p.add_run()
+                r.text = piece
+                style_run(r, size, bold, color, lang="en-US" if latin else "he-IL")
     return p
 
 
@@ -623,13 +626,14 @@ i22 = weeks.index(22)
 rich_text(ser[2].points[i22].data_label.text_frame, f"שבוע 22: {f1(P10_W22)}%", 14, ORANGE, True)
 ser[2].points[i22].data_label.position = XL_LABEL_POSITION.BELOW
 legend(ch)
-card(s, 8.35, 2.0, 4.38, 1.62, "איך מסכמים? קנס האחוזונים",
-     "ממוצע הפערים מהיעד, בכל השבועות ובכל האחוזונים. כל פער מותאם לאחוזון שלו. קנס נמוך = שיטה מדויקת.")
-card(s, 8.35, 3.72, 4.38, 2.18, "למה לא מצפים ל-0?",
+card(s, 8.35, 1.89, 4.38, 1.62, "איך מסכמים? קנס האחוזונים",
+     "ממוצע הפערים מהיעד, בכל השבועות ובכל האחוזונים. כל פער מותאם לאחוזון שלו.\vקנס נמוך = שיטה מדויקת.")
+card(s, 8.35, 3.61, 4.38, 2.53, "למה לא מצפים ל-0?",
      [f"רעש: גם עקומה מושלמת תקבל קנס של כ-{f3(PERFECT)}.",
       "ערכים חוזרים: המדידות במילימטרים שלמים. הזזת הסף במ\"מ אחד מקפיצה את האחוז שמתחת ל-P10 "
-      f"בכ-{JUMP10:.0f} נקודות, ולכן לרוב אי אפשר לפגוע בדיוק ביעד."])
-bottom_box(s, [("מה מחפשים:", f"את השיטה עם הקנס הנמוך ביותר, כמה שיותר קרוב ל-{f3(PERFECT)}.")])
+      f"בכ-{JUMP10:.0f} נקודות, ולכן לרוב אי אפשר לפגוע בדיוק ביעד.",
+      "בגרף: נקודה מחוץ לרצועה האפורה היא פער שקשה להסביר ברעש בלבד."])
+bottom_box(s, [("מה מחפשים:", f"את השיטה עם הקנס הנמוך ביותר, כמה שיותר קרוב ל-{f3(PERFECT)}.")], y=6.24, h=0.78)
 
 # ---------- 4. כל השבועות יחד ----------
 s = content_slide("השוואת השיטות: כל השבועות יחד",
