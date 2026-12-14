@@ -833,6 +833,12 @@ for ser, col, w in zip(ch.plots[0].series, (TARGET, ALT, ORANGE), (1.75, 2.75, 2
         ser.format.line.dash_style = MSO_LINE_DASH_STYLE.DASH
         ser.marker.style = XL_MARKER_STYLE.NONE
         continue
+    # סמן ברמת הסדרה, כדי שגם המקרא יציג עיגול בצבע הקו ולא סמן ברירת מחדל
+    ser.marker.style = XL_MARKER_STYLE.CIRCLE
+    ser.marker.size = 8
+    ser.marker.format.fill.solid()
+    ser.marker.format.fill.fore_color.rgb = RGBColor.from_string(col)
+    ser.marker.format.line.color.rgb = RGBColor.from_string(col)
     vals = [day[("final" if col == ORANGE else "ai_published", d)] for d in range(7)]
     for i in range(7):
         point_marker(ser, i, col, True, 8)
